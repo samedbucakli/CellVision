@@ -1,8 +1,21 @@
 # CellVision
 
+**[CellVision.ipynb dosyasını aç](CellVision.ipynb)** · 01 ve 02 aşamalarının Türkçe açıklamaları, kaynak kodları, görselleri ve testleri.
+
 Dijital Görüntü Çözümleme final projesi. Mikroskop görüntülerinde çekirdekleri ayırıp saymak için bağlı bileşen analizi ile Watershed yöntemini karşılaştırmayı amaçlar.
 
 **Araştırma sorusu** — Temas eden çekirdeklerde Watershed, aynı ön plan maskesi üzerinden yapılan bağlı bileşen sayımının hatasını azaltıyor mu?
+
+## Jupyter ile sunum
+
+GitHub üzerinde kaydedilmiş çıktıları inceleyebilirsin. Hücreleri çalıştırmak için
+Notebook’u Jupyter ile açıp **Shift + Enter** kullan. Algoritmalar hücrelerin
+içindedir. Sunum için Python modüllerini ayrıca açman gerekmez.
+
+Python 3.13 sanal ortamında aşağıdaki kurulumdan sonra Jupyter ortamın yoksa
+`python -m pip install jupyterlab` ve `python -m jupyterlab CellVision.ipynb`
+komutlarını kullan. İlk çalıştırmada curl ve internet gerekir. Sunum öncesinde
+arşivlerin hazır olduğundan emin olmak için çekirdeği yeniden başlatıp tüm hücreleri çalıştır.
 
 ## 01 · Veri ve ön işleme
 
@@ -28,7 +41,6 @@ Girdi 8 veya 16 bit gri, BGR ya da BGRA olabilir. Koyu çekirdekler otomatik ter
 CLAHE (8×8 bölge, sınır 2) yerel kontrastı artırır. Otsu tek bir eşik seçer.
 3×3 elipsle açma ve kapama küçük lekeleri ve boşlukları azaltır.
 Zayıf sinyal kaybolabilir, temas eden çekirdekler birleşik kalabilir.
-Nesne ayrımı, sayım ve yöntem karşılaştırması sonraki aşamalardadır.
 
 ### Ayar grubundan görsel kontrol
 
@@ -39,3 +51,70 @@ Kırpma yalnızca gösterim içindir.
 ![Üç ayar görüntüsünün ön işleme adımları](results/on_isleme.png)
 
 - [Veri kaynağı, lisans ve bölümler](data/README.md)
+
+## 02 · Segmentasyon ve sayım
+
+01 kurulumundan sonra aynı ortamda karşılaştırma görselini yeniden üretin.
+
+```sh
+PYTHONPATH=src python -m cellvision.segmentation_preview
+```
+
+Ortak API'yi bir OpenCV görüntüsüyle kullanmak için aşağıdaki örneği çalıştırın.
+
+```python
+from cellvision.dataset import read_pair, sample_ids
+from cellvision.preprocessing import preprocess
+from cellvision.segmentation import connected_components, watershed
+
+image, _ = read_pair(sample_ids("tune")[0])
+mask = preprocess(image).mask
+for method in (connected_components, watershed):
+    result = method(mask)
+    print(method.__name__, result.count, result.areas)
+```
+
+Her iki yöntem de 2 boyutlu uint8 (0/255) maske alır. `labels` aynı boyutta
+int32 dizidir. Arka plan 0, nesneler 1 ile `count` arasında numaralıdır.
+`areas[i - 1]`, i etiketli nesnenin piksel sayısıdır. Boş ön planda sayı 0,
+alan dizisi boştur. Küçük bölgeler ve kenara değen nesneler de sayılır.
+
+- **CC (8)** köşeden temas dahil her bağlı bölgeye bir etiket verir.
+- **Watershed** sıfır çerçeveli maskenin Öklid mesafe haritasını Gauss
+  filtresiyle yumuşatır (9×9, σ=2). Yerel tepeleri işaret olarak kullanır.
+  Varsayılan `peak_radius=10` pikseldir. Yarıçap büyüdükçe yakın tepeler
+  bastırılabilir, küçüldükçe tek çekirdekte birden çok tepe kalabilir.
+  Sıfır veya tek işaretli bileşenler korunur. Diğerlerinde negatif mesafe
+  yüzeyi öncelik kuyruğuyla doldurulur. Eşit seviyede kuyruk sırası belirleyicidir.
+
+![Ayar grubunda gri görüntü, bağlı bileşenler, Watershed ve referans](results/segmentasyon.png)
+
+Sayılar 520×696 görüntünün tamamına aittir. Panel merkezdeki 240×240 pikseli
+gösterir. Sarı çizgiler etiket sınırlarıdır. Referans yalnızca son sütunda kullanılır.
+
+| Ayar görüntüsü | CC (8) | Watershed |
+|---|---:|---:|
+| A02_s1 | 91 | 103 |
+| B04_s4 | 86 | 95 |
+| B12_s2 | 98 | 112 |
+
+A02_s1 merkezinin altındaki çift ve B12_s2 sağındaki bitişik çiftler ayrıldı.
+B04_s4 sol üstteki delikli çekirdek ise referansta tekken Watershed ile ikiye
+bölündü. Sayının artması tek başına doğruluk göstergesi değildir. Her iki
+yöntem de ön planı aynen koruduğundan ikili IoU ve Dice aynı olacaktır.
+Sayım hatası ve süre karşılaştırması 03 aşamasına bırakıldı.
+
+## İki formatı birlikte güncelleme
+
+Algoritmaları `src/cellvision/` altında, açıklama ve sunum akışını
+`tools/build_notebook.py` içinde düzenle. Yeni modülleri ve testleri de
+üreticiye ekle. Üretim işlemi Notebook’taki elle yapılan değişikliklerin üzerine yazar.
+Depo kökünde Jupyter bulunan bir ortamda sırayla çalıştır.
+
+```sh
+python tools/build_notebook.py
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=600 --ExecutePreprocessor.record_timing=False CellVision.ipynb
+PYTHONPATH=src python -m unittest discover -s tests -v
+```
+
+Son kontrol Notebook hücrelerinin kaynaklarla eşleşmesini ve kayıtlı çıktıların bulunmasını denetler.
