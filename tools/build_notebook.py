@@ -37,7 +37,7 @@ def build():
         ("dataset", "preprocessing", "segmentation", "preview", "segmentation_preview")]
     step("""
     # CellVision · Mikroskop görüntülerinde çekirdek sayımı
-    **Dijital Görüntü Çözümleme | 01 Veri ve ön işleme · 02 Segmentasyon ve sayım**
+    **Dijital Görüntü Çözümleme | 01 Veri ve ön işleme · 02 Segmentasyon ve sayım · 03 Deneyler**
 
     Birbirine dokunan iki çekirdek tek beyaz bölge oluşturursa kaç nesne sayarız?
     Aynı maskeyi önce bağlantıya, sonra içerideki mesafe tepelerine göre ayıracağız.
@@ -186,18 +186,56 @@ def build():
     print("Beklenen 2 · Bağlı bileşenler", a.count, "· Watershed", b.count)
     goster(np.hstack([overlay(demo, a.labels), overlay(demo, b.labels)]), 480)
     """)
-    for name, title in (("dataset", "Veri grupları ve etiketler"), ("preprocessing", "Gürültü, sabit görüntü ve renk sırası"), ("segmentation", "Temas, ayrı nesneler, boş maske ve alanlar")):
+    metrics = definitions(SRC / "metrics.py")
+    exp = definitions(SRC / "experiment.py")
+    step("""## 03 · Başarı ölçümü ve deneyler
+    ### 21. Örtüşme ve sayım
+    Pozitif etiketleri tek ön plan kabul ediyoruz. IoU kesişim / birleşim,
+    Dice ise kesişimin iki katı / iki alanın toplamıdır. İki ön plan da boşsa iki skor da 1.
+    Sayım hatası farklı pozitif kimlik sayıları arasındaki mutlak farktır.""",
+         metrics["evaluate"], 'print(evaluate(np.array([[1, 1]]), np.array([[2, 3]])))')
+    step("""### 22. Eşleştirilmiş süre ölçümü
+    Her maskede birer ısınma ve dört ölçüm yapıyoruz. Başlama sırası değişiyor.
+    Medyan süre yalnızca etiketleme, sayım ve alan hesabını kapsıyor. Ön işleme, dosya okuma ve puanlama hariç.
+    02 varsayılanları sabit kalıyor. Referans yalnızca puanlamada kullanılıyor.""",
+         "from statistics import mean, median\nfrom time import perf_counter_ns\nimport csv",
+         exp["benchmark"], exp["run_experiment"], exp["summarize"], exp["save_csv"])
+    step("""### 23. Ayrılmış 50 görüntü
+    Her görüntü eşit ağırlıklı. İki yöntem aynı beyaz pikselleri farklı etiketlere böldüğü için
+    her satırda IoU ve Dice eşit olmalı. CSV için isteğe bağlı olarak
+    `save_csv(Path("deney.csv"), rows)` çalıştırabilirsin.""", """
+    rows = run_experiment()
+    assert all(r["cc_iou"] == r["ws_iou"] and r["cc_dice"] == r["ws_dice"] for r in rows)
+    print("Yöntem    N    Referans   Tahmin     MAE      IoU     Dice       ms")
+    for r in summarize(rows):
+        print(f"{r['method']:6} {r['images']:4} {r['reference']:10.2f} {r['predicted']:8.2f} "
+              f"{r['error']:7.2f} {r['iou']:8.4f} {r['dice']:8.4f} {r['ms']:8.2f}")
+    print("Watershed hatası daha düşük olan görüntü sayısı", sum(r["ws_error"] < r["cc_error"] for r in rows))
+    """)
+    step("""### 24. Görüntü başına mutlak hata
+    Her sütun aynı görüntünün iki sonucunu bağlıyor. Soldan sağa CC hatası artıyor.
+    Turuncu nokta mavinin altındaysa Watershed sayımı referansa daha yakın.""",
+         exp["error_chart"], "goster(error_chart(rows), 1000)")
+    step("""### 25. En büyük Watershed hatası
+    Her referans etiketini en fazla ortak piksele sahip pozitif Watershed etiketine bağlıyoruz.
+    Kesişmeyenleri ayrı sayıyoruz. Soldan sağa CC, Watershed ve referans kesitlerinde
+    ortadaki kümeyi karşılaştır. A12_s7 örneğinde dokuz referansın baskın tahmini aynı.
+    Bu yerel inceleme bire bir nesne eşleştirmesi sağlamaz.""",
+         exp["analyze_error"], "goster(analyze_error(rows), 900)")
+    for name, title in (("dataset", "Veri grupları ve etiketler"), ("preprocessing", "Gürültü, sabit görüntü ve renk sırası"), ("segmentation", "Temas, ayrı nesneler, boş maske ve alanlar"),
+                        ("metrics", "Örtüşme ve mutlak sayım hatası")):
         step("### Kontrol · " + title, *definitions(ROOT / f"tests/test_{name}.py").values())
     step("### Testleri çalıştır\nTest sınıflarını açıkça seçiyoruz. Bunlar yazılım kontrolleridir, ayrılmış 50 görüntüdeki başarı ölçümü değildir.", """
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
-                               for cls in (DatasetTests, PreprocessingTests, SegmentationTests))
+                               for cls in (DatasetTests, PreprocessingTests, SegmentationTests, MetricsTests))
     report = unittest.TextTestRunner(verbosity=1).run(suite)
     assert report.wasSuccessful()
     """)
     step("""## Sonuç
     Bağlı bileşenler temas eden çekirdekleri tek nesne sayabilir. Watershed bunları ayırabilir,
     ancak tek çekirdeği de bölebilir. Sayının artması tek başına iyileşme kanıtı değildir.
-    Bu çalışma ayar örneklerini gösterir. Test grubunda karşılaştırma 03 aşamasına aittir.""")
+    50 test görüntüsünde ortalama mutlak hata 24,36’dan 8,86’ya düştü. Watershed daha uzun sürdü.
+    Fazla ve eksik sayımlar birbirini dengeleyebilir. Bu ölçüm tek tek nesnelerin doğru ayrıldığını kanıtlamaz.""")
     return dict(nbformat=4, nbformat_minor=5, cells=cells,
                 metadata={"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}})
 

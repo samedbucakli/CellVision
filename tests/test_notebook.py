@@ -22,6 +22,19 @@ class NotebookTests(unittest.TestCase):
 
     def test_new_modules_need_notebook_coverage(self):
         covered = {"__init__", "dataset", "preprocessing", "preview",
-                   "segmentation", "segmentation_preview"}
+                   "segmentation", "segmentation_preview", "metrics", "experiment"}
         self.assertEqual({p.stem for p in SRC.glob("*.py")}, covered,
                          "Yeni modülü Notebook akışına ve kapsama listesine ekle.")
+
+    def test_experiment_outputs(self):
+        cells = json.loads(TARGET.read_text(encoding="utf8"))["cells"]
+        code = {"".join(c["source"]): c["outputs"] for c in cells if c["cell_type"] == "code"}
+        for snippet in ("goster(error_chart(rows)", "goster(analyze_error(rows)"):
+            outputs = next(out for src, out in code.items() if snippet in src)
+            self.assertTrue(any("image/png" in o.get("data", {}) for o in outputs))
+        report = next(out for src, out in code.items() if "rows = run_experiment()" in src)
+        text = "".join("".join(o.get("text", [])) for o in report)
+        self.assertIn("24.36", text)
+        self.assertIn("8.86", text)
+        self.assertNotIn("import cellvision", "\n".join(code))
+        self.assertNotIn("from cellvision", "\n".join(code))

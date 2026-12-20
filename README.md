@@ -1,8 +1,8 @@
 # CellVision
 
-**[CellVision.ipynb dosyasını aç](CellVision.ipynb)** · 01 ve 02 aşamalarının Türkçe açıklamaları, kaynak kodları, görselleri ve testleri.
+**[CellVision.ipynb dosyasını aç](CellVision.ipynb)** · 01–03 aşamalarının Türkçe açıklamaları, kaynak kodları, görselleri ve testleri.
 
-Dijital Görüntü Çözümleme final projesi. Mikroskop görüntülerinde çekirdekleri ayırıp saymak için bağlı bileşen analizi ile Watershed yöntemini karşılaştırmayı amaçlar.
+Dijital Görüntü Çözümleme final projesi. Mikroskop görüntülerinde çekirdekleri ayırıp saymak için bağlı bileşen analizi ile Watershed yöntemini karşılaştırır.
 
 **Araştırma sorusu** — Temas eden çekirdeklerde Watershed, aynı ön plan maskesi üzerinden yapılan bağlı bileşen sayımının hatasını azaltıyor mu?
 
@@ -102,7 +102,55 @@ A02_s1 merkezinin altındaki çift ve B12_s2 sağındaki bitişik çiftler ayrı
 B04_s4 sol üstteki delikli çekirdek ise referansta tekken Watershed ile ikiye
 bölündü. Sayının artması tek başına doğruluk göstergesi değildir. Her iki
 yöntem de ön planı aynen koruduğundan ikili IoU ve Dice aynı olacaktır.
-Sayım hatası ve süre karşılaştırması 03 aşamasına bırakıldı.
+
+## 03 · Başarı ölçümü ve deneyler
+
+01 kurulumundan sonra depo kökünde çalıştırın.
+
+```sh
+PYTHONPATH=src python -m cellvision.experiment
+```
+
+[50 görüntünün sonuçları](results/test.csv) · [Yöntem ortalamaları](results/ozet.csv)
+
+| Yöntem | Referans | Tahmin | Mutlak hata (MAE) | IoU | Dice | ms/görüntü |
+|---|---:|---:|---:|---:|---:|---:|
+| CC (8) | 114,40 | 90,04 | 24,36 | 0,9261 | 0,9616 | 1,68 |
+| Watershed | 114,40 | 105,66 | 8,86 | 0,9261 | 0,9616 | 47,37 |
+
+**Watershed 50 görüntünün tamamında sayım hatasını azalttı.** Ortalama düşüş
+15,50 çekirdek (%63,6). Toplam 5.720 referansa karşı CC 4.502, Watershed
+5.283 nesne saydı. Her görüntü eşit ağırlıklı. MAE, görüntü başına
+|tahmin − referans| değerlerinin ortalamasıdır. Fazla ve eksik sayımlar
+aynı görüntüde birbirini dengeleyebilir. Test tüm görüntüyü kapsar,
+yalnız temas eden çiftlerin ayrılma oranını ölçmez.
+
+Resmî test listesindeki tam kimlikler kullanılır (P07_s8 iki farklı dosyada geçer).
+01–02 ayarları sabittir, tepe yarıçapı 10 pikseldir. Her görüntü bir kez ön
+işlenir. Referans yalnız değerlendirmede kullanılır. Her farklı pozitif
+etiket bir nesnedir. İki yöntemin pozitif piksellerinin giriş maskesiyle
+eşleştiği her görüntüde denetlenir. Bu nedenle referansla kesişim ve birleşim
+aynıdır. IoU kesişim / birleşim, Dice ise 2 × kesişim / alanlar toplamıdır.
+İki ön plan da boşsa ikisi de 1 kabul edilir.
+
+Süreler Python 3.13 ve OpenCV 4.12 ile kaydedilen yerel ölçümlerdir.
+Her maskede yöntem başına bir ısınma sonrası dört çağrının medyanı alınır,
+başlayan yöntem dönüşümlü değişir. Etiketleme, sayım ve alan hesabı dahildir.
+Okuma, ön işleme, değerlendirme ve grafik üretimi hariçtir. Yeniden çalıştırma
+CSV ve grafikleri günceller. Süreler ortama ve yüke göre değişir.
+
+![CC hatasına göre sıralanmış 50 görüntüde mavi CC ve turuncu Watershed mutlak hataları](results/hatalar.png)
+
+### A12_s7 neden zor?
+
+En yüksek Watershed hatasında 69 referansa karşı CC 19, Watershed 22 nesne
+buldu. IoU 0,916 olmasına rağmen mutlak hatalar 50 ve 47. Referansların
+68’i ön planla kesişiyor. Her birini en çok ortak pikseli olan pozitif
+Watershed etiketine atayınca dokuzu aynı etikette toplanıyor. Merkezdeki
+küme iki yöntemde de birleşik kalmış. Bu inceleme birleşmeyi gösteriyor,
+47 sayımlık farkın tamamını tek başına açıklamıyor.
+
+![A12_s7 merkezdeki kümenin soldan sağa CC, Watershed ve referans sınırları](results/hata_ornegi.png)
 
 ## İki formatı birlikte güncelleme
 
