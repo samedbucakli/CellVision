@@ -6,7 +6,7 @@ __pycache__/
 .DS_Store
 .env
 .env.*
-.streamlit/secrets.toml
+secrets.toml
 /data/raw/*
 /data/reference/*
 /data/processed/*
