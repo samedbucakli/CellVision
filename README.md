@@ -1,6 +1,6 @@
 # CellVision
 
-**[CellVision.ipynb dosyasını aç](CellVision.ipynb)** · 01–03 aşamalarının Türkçe açıklamaları, kaynak kodları, görselleri ve testleri.
+**[CellVision.ipynb dosyasını aç](CellVision.ipynb)** · 01–04 aşamalarının Türkçe açıklamaları, kaynak kodları, görselleri ve testleri.
 
 Dijital Görüntü Çözümleme final projesi. Mikroskop görüntülerinde çekirdekleri ayırıp saymak için bağlı bileşen analizi ile Watershed yöntemini karşılaştırır.
 
@@ -151,6 +151,35 @@ küme iki yöntemde de birleşik kalmış. Bu inceleme birleşmeyi gösteriyor,
 47 sayımlık farkın tamamını tek başına açıklamıyor.
 
 ![A12_s7 merkezdeki kümenin soldan sağa CC, Watershed ve referans sınırları](results/hata_ornegi.png)
+
+## 04 · Arayüz ve Jupyter demosu
+
+Ana teslim [CellVision.ipynb](CellVision.ipynb). Tüm hücreleri bir kez çalıştırdıktan
+sonra 27. adımda `ornek` değerini 1, 2 veya 3 yaparak A02_s1, B04_s4 veya B12_s2
+görüntüsünü seç. Kendi görüntün için aynı hücrede `dosya = "hucre.tif"` gibi
+bir yol ver. 27–30. adımları yeniden çalıştır. Örneklere dönmek için `dosya = ""`
+yaz. Notebook proje modüllerini veya Streamlit’i içe aktarmaz.
+
+Tarayıcı demosu için 01 kurulumundan sonra depo kökünde çalıştır.
+Mevcut sanal ortamı kullanıyorsan yeni bağımlılıkları da kur.
+
+```sh
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+PYTHONPATH=src python -m streamlit run app/main.py --server.address=127.0.0.1
+```
+
+Terminaldeki yerel adresi aç. **Örnek seç** ile üç ayar görüntüsünden birini
+incele veya **Dosya yükle** ile kendi görüntünü aç. Yüklemeler diske kaydedilmez.
+Tek kareli PNG, JPEG veya TIFF kullan (8 ya da 16 bit, en fazla 10 MB,
+4 milyon piksel ve kenar başına 8192 piksel). Çok sayfalı TIFF'ten önce
+inceleyeceğin kareyi ayrı kaydet. Sabit yoğunlukta iki yöntem de 0 döndürür.
+
+Sarı çizgiler nesne etiketlerinin sınırlarıdır. Ön işleme sırasını gri tonlardan
+son maskeye kadar izle. 16 bit gri önizlemede parlaklık aralığı ekrana uyarlanır.
+Referans yalnız örneklerin değerlendirmesinde kullanılır. Aynı TIFF'i yüklesen bile
+yalnız tahminleri görürsün. Örneğin B04_s4 için sayılar 86 ve 95'tir.
+OpenCV 5 bazı TIFF üstverileri için uyarı yazabilir.
 
 ## İki formatı birlikte güncelleme
 

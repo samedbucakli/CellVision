@@ -22,7 +22,7 @@ class NotebookTests(unittest.TestCase):
 
     def test_new_modules_need_notebook_coverage(self):
         covered = {"__init__", "dataset", "preprocessing", "preview",
-                   "segmentation", "segmentation_preview", "metrics", "experiment"}
+                   "segmentation", "segmentation_preview", "metrics", "experiment", "demo"}
         self.assertEqual({p.stem for p in SRC.glob("*.py")}, covered,
                          "Yeni modülü Notebook akışına ve kapsama listesine ekle.")
 
@@ -38,3 +38,13 @@ class NotebookTests(unittest.TestCase):
         self.assertIn("8.86", text)
         self.assertNotIn("import cellvision", "\n".join(code))
         self.assertNotIn("from cellvision", "\n".join(code))
+
+    def test_demo_outputs(self):
+        cells = json.loads(TARGET.read_text(encoding="utf8"))["cells"]
+        demo = cells[next(i for i, c in enumerate(cells)
+                          if "".join(c["source"]).startswith("## 04 ·")):]
+        outputs = [o for c in demo for o in c.get("outputs", [])]
+        self.assertEqual(sum("image/png" in o.get("data", {}) for o in outputs), 2)
+        text = "".join("".join(o.get("text", [])) for o in outputs)
+        self.assertIn("Bağlı bileşenler 91 · Watershed 103", text)
+        self.assertIn("Referans 110", text)

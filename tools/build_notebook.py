@@ -37,13 +37,13 @@ def build():
         ("dataset", "preprocessing", "segmentation", "preview", "segmentation_preview")]
     step("""
     # CellVision · Mikroskop görüntülerinde çekirdek sayımı
-    **Dijital Görüntü Çözümleme | 01 Veri ve ön işleme · 02 Segmentasyon ve sayım · 03 Deneyler**
+    **Dijital Görüntü Çözümleme | 01 Veri ve ön işleme · 02 Segmentasyon ve sayım · 03 Deneyler · 04 Canlı demo**
 
     Birbirine dokunan iki çekirdek tek beyaz bölge oluşturursa kaç nesne sayarız?
     Aynı maskeyi önce bağlantıya, sonra içerideki mesafe tepelerine göre ayıracağız.
 
     **Çalıştırma** · Python 3.13 ve Jupyter ile ilk hücreden başlayıp **Shift + Enter** kullan.
-    Gerekirse önce ayrı bir hücrede `%pip install numpy==2.2.6 opencv-python-headless==4.12.0.88`
+    Gerekirse önce ayrı bir hücrede `%pip install numpy==2.2.6 opencv-python-headless==4.12.0.88 pillow==13.0.0`
     çalıştırıp çekirdeği yeniden başlat. Projenin Python modüllerine ihtiyaç yok.
     İlk veri kurulumu için internet, curl ve yazılabilir bir klasör gerekir.
     İndirilen arşivler saklandığında çevrimdışı çalışabilirsin.
@@ -222,12 +222,68 @@ def build():
     ortadaki kümeyi karşılaştır. A12_s7 örneğinde dokuz referansın baskın tahmini aynı.
     Bu yerel inceleme bire bir nesne eşleştirmesi sağlamaz.""",
          exp["analyze_error"], "goster(analyze_error(rows), 900)")
+    ui = definitions(SRC / "demo.py")
+    step("""## 04 · Tek görüntüyle canlı demo
+    ### 26. Dosyayı açma ve ortak analiz
+    PNG, JPEG veya TIFF başlığını önce Pillow ile denetliyoruz. OpenCV piksel derinliğini korur.
+    İki yöntem aynı son maskeyi alır. Orijinalin 16 bit gri önizlemesinde parlaklık aralığı
+    ekrana uyarlanır. Bu aşamada referans kullanılmaz.""",
+         "from io import BytesIO\nfrom PIL import Image as PILImage",
+         ui["decode_upload"], ui["compare_image"])
+    step("""### 27. Görüntü seçimi
+    **Örnek** için 1 (A02_s1), 2 (B04_s4) veya 3 (B12_s2) seç.
+    **Kendi görüntün** için dosyayı Notebook'un yanına koy ve örneğin
+    `dosya = "hucre.tif"` yaz. Koyu zeminde parlak çekirdekler beklenir.
+    Seçimi değiştirdiğinde 27–30 arasını tekrar çalıştır. Önceki deneyler değişmez.""", """
+    ornek = 1
+    dosya = ""
+    demo_ref = None
+    demo_image = None
+    if dosya:
+        with Path(dosya).open("rb") as stream:
+            demo_image = decode_upload(stream.read(10 * 1024 * 1024 + 1))
+        print(Path(dosya).name, "· Referans yok")
+    else:
+        if ornek not in (1, 2, 3):
+            raise ValueError("1, 2 veya 3 seçin.")
+        demo_key = sample_ids("tune")[ornek - 1]
+        demo_image, demo_ref = read_pair(demo_key)
+        print(demo_key.split("_w")[0])
+    print("Boyut", demo_image.shape, "· Veri türü", demo_image.dtype)
+    """)
+    step("""### 28. Ön planı izle
+    Üst sırada soldan sağa orijinal, gri tonlar ve Gauss filtresi var.
+    Alt sırada CLAHE, Otsu ve açma-kapama sonrası son maskeyi karşılaştır.
+    Beyaz bölgeler sayım için kullanılır.""", """
+    original, stages_demo, demo_cc, demo_ws = compare_image(demo_image)
+    frames_demo = [cv2.cvtColor(frame, cv2.COLOR_GRAY2BGR) for frame in
+                   (stages_demo.gray, stages_demo.filtered, stages_demo.clahe,
+                    stages_demo.otsu, stages_demo.mask)]
+    goster(np.vstack([np.hstack([original, *frames_demo[:2]]), np.hstack(frames_demo[2:])]), 1080)
+    """)
+    step("""### 29. Etiketleri karşılaştır
+    Solda bağlı bileşenler, sağda Watershed. Sarı sınırların temas noktalarında
+    nereden geçtiğine bak. Sayılar görüntünün tamamını kapsar.""", """
+    print("Bağlı bileşenler", demo_cc.count, "· Watershed", demo_ws.count)
+    goster(np.hstack([overlay(stages_demo.gray, result.labels) for result in (demo_cc, demo_ws)]), 1080)
+    """)
+    step("""### 30. Yalnızca referanslı örneği değerlendir
+    Referans varsa sayım farkını iki yöntem için ayrı hesaplıyoruz. Ön plan aynı olduğu
+    için IoU ve Dice ortak. Kendi dosyanda referans olmadığı için skor hesaplanmaz.""", """
+    if demo_ref is not None:
+        score_cc, score_ws = [evaluate(demo_ref, result.labels) for result in (demo_cc, demo_ws)]
+        print("Referans", score_cc["reference"], "· Mutlak hata · Bağlı bileşenler",
+              score_cc["error"], "· Watershed", score_ws["error"])
+        print(f"Ortak ön plan · IoU {score_cc['iou']:.4f} · Dice {score_cc['dice']:.4f}")
+    else:
+        print("Bu dosyanın referansı yok. Her iki sayı da tahmindir.")
+    """)
     for name, title in (("dataset", "Veri grupları ve etiketler"), ("preprocessing", "Gürültü, sabit görüntü ve renk sırası"), ("segmentation", "Temas, ayrı nesneler, boş maske ve alanlar"),
-                        ("metrics", "Örtüşme ve mutlak sayım hatası")):
+                        ("metrics", "Örtüşme ve mutlak sayım hatası"), ("demo", "Dosya okuma ve iki yöntemle sayım")):
         step("### Kontrol · " + title, *definitions(ROOT / f"tests/test_{name}.py").values())
     step("### Testleri çalıştır\nTest sınıflarını açıkça seçiyoruz. Bunlar yazılım kontrolleridir, ayrılmış 50 görüntüdeki başarı ölçümü değildir.", """
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
-                               for cls in (DatasetTests, PreprocessingTests, SegmentationTests, MetricsTests))
+                               for cls in (DatasetTests, PreprocessingTests, SegmentationTests, MetricsTests, DemoTests))
     report = unittest.TextTestRunner(verbosity=1).run(suite)
     assert report.wasSuccessful()
     """)
