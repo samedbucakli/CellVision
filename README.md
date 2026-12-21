@@ -1,6 +1,6 @@
 # CellVision
 
-**[CellVision.ipynb dosyasını aç](CellVision.ipynb)** · 01–04 aşamalarının Türkçe açıklamaları, kaynak kodları, görselleri ve testleri.
+**[CellVision.ipynb dosyasını aç](CellVision.ipynb)** · 01–04 aşamalarının kaynak kodları, görselleri ve testleri.
 
 Dijital Görüntü Çözümleme final projesi. Mikroskop görüntülerinde çekirdekleri ayırıp saymak için bağlı bileşen analizi ile Watershed yöntemini karşılaştırır.
 
@@ -111,7 +111,8 @@ Süreler Python 3.13 ve OpenCV 4.12 ile kaydedilen yerel ölçümlerdir.
 Her maskede yöntem başına bir ısınma sonrası dört çağrının medyanı alınır,
 başlayan yöntem dönüşümlü değişir. Etiketleme, sayım ve alan hesabı dahildir.
 Okuma, ön işleme, değerlendirme ve grafik üretimi hariçtir. Notebook, sonuçları hücrelerde gösterir. CSV kaydetmek
-için 23. adımdaki örneği kullanabilirsin. Süreler ortama ve yüke göre değişir.
+için `run_experiment()` çalıştıktan sonra yeni bir hücrede
+`save_csv(Path("deney.csv"), rows)` çağrısını kullanabilirsin. Süreler ortama ve yüke göre değişir.
 
 ![CC hatasına göre sıralanmış 50 görüntüde mavi CC ve turuncu Watershed mutlak hataları](results/hatalar.png)
 
@@ -131,9 +132,9 @@ küme iki yöntemde de birleşik kalmış. Bu inceleme birleşmeyi gösteriyor,
 ## 04 · Jupyter ile canlı demo
 
 Ana teslim [CellVision.ipynb](CellVision.ipynb). Tüm hücreleri bir kez çalıştırdıktan
-sonra 27. adımda `ornek` değerini 1, 2 veya 3 yaparak A02_s1, B04_s4 veya B12_s2
+sonra 29. kod hücresinde `ornek` değerini 1, 2 veya 3 yaparak A02_s1, B04_s4 veya B12_s2
 görüntüsünü seç. Kendi görüntün için aynı hücrede `dosya = "hucre.tif"` gibi
-bir yol ver. 27–30. adımları yeniden çalıştır. Örneklere dönmek için `dosya = ""`
+bir yol ver. 29–32. kod hücrelerini yeniden çalıştır. Örneklere dönmek için `dosya = ""`
 yaz.
 
 Tek kareli PNG, JPEG veya TIFF kullan (8 ya da 16 bit, en fazla 10 MB,

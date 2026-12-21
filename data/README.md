@@ -10,7 +10,7 @@ görüntüleme türüyle sınırlıdır.
 ## Edinme
 
 [Kök kurulumunu](../README.md) izleyin. Python 3.13 ve PATH üzerinde curl gerekir.
-Notebook’un 1–4. adımları resmî
+Notebook’un ilk altı kod hücresi resmî
 [görüntü](https://data.broadinstitute.org/bbbc/BBBC039/images.zip),
 [maske](https://data.broadinstitute.org/bbbc/BBBC039/masks.zip) ve
 [metadata](https://data.broadinstitute.org/bbbc/BBBC039/metadata.zip)
@@ -30,7 +30,7 @@ TIFF ve türetilmiş PNG dosyalarını yeniden yazar.
 
 Listeler resmî sırada, .png uzantısı olmadan tutulur. Kurulum, listeleri
 arşivle karşılaştırır ve tekrar eden kimlikleri reddeder. Eğitimdeki 100
-görüntü arşivde kalır. Parametreler ayar grubunda belirlenir. Test grubu 03 bölümünde
+görüntü arşivde kalır. Parametreler ayar grubunda belirlenir. Test grubu deney sırasında
 ölçüm ve hata analizi için kullanılır.
 
 Aynı kimlik için `raw/<kimlik>.tif` özgün görüntü, `reference/<kimlik>.png`
