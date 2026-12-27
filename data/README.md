@@ -10,16 +10,15 @@ görüntüleme türüyle sınırlıdır.
 ## Edinme
 
 [Kök kurulumunu](../README.md) izleyin. Python 3.13 ve PATH üzerinde curl gerekir.
-Notebook’un ilk altı kod hücresi resmî
+Notebook’un ilk üç kod hücresi resmî
 [görüntü](https://data.broadinstitute.org/bbbc/BBBC039/images.zip),
 [maske](https://data.broadinstitute.org/bbbc/BBBC039/masks.zip) ve
 [metadata](https://data.broadinstitute.org/bbbc/BBBC039/metadata.zip)
-arşivlerini (toplam yaklaşık 81 MB) `raw/archives/` içinde saklar.
+arşivlerini (toplam yaklaşık 81 MB) `raw/bbbc039/` içinde saklar.
 SHA-256 değerleri ilk indirilen kopyalardan hesaplanıp
 [Notebook](../CellVision.ipynb) içinde sabitlenmiştir.
 Bozuk arşivde işlem durur. İlgili ZIP'i klasörden çıkarıp hücreleri tekrar çalıştırın.
-Geçerli arşivlerle kurulum çevrimdışı tekrarlanabilir. Kurulum seçilen
-TIFF ve türetilmiş PNG dosyalarını yeniden yazar.
+Geçerli arşivlerle kurulum çevrimdışı tekrarlanabilir. Notebook görüntüleri doğrudan ZIP içinden okur.
 
 ## Sabit gruplar ve eşleştirme
 
@@ -33,8 +32,7 @@ arşivle karşılaştırır ve tekrar eden kimlikleri reddeder. Eğitimdeki 100
 görüntü arşivde kalır. Parametreler ayar grubunda belirlenir. Test grubu deney sırasında
 ölçüm ve hata analizi için kullanılır.
 
-Aynı kimlik için `raw/<kimlik>.tif` özgün görüntü, `reference/<kimlik>.png`
-tek kanallı 16 bit nesne haritasıdır. [Yazarın çözümleme örneğine](https://gist.github.com/jccaicedo/15e811722fca51e3ae90e8b43057f075)
+Arşivlerdeki `images/<kimlik>.tif` ve `masks/<kimlik>.png` aynı örneğe aittir. [Yazarın çözümleme örneğine](https://gist.github.com/jccaicedo/15e811722fca51e3ae90e8b43057f075)
 uygun olarak RGB'nin kırmızı kanalında (OpenCV BGR dizisinde 2) aynı
 değerdeki 8-komşulu bölgeler etiketlenir. Sıfır arka plandır. Bitişik
 farklı renkler ile kopuk aynı renkler ayrı pozitif kimlikler alır.

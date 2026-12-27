@@ -1,6 +1,6 @@
 # CellVision
 
-**[CellVision.ipynb dosyasını aç](CellVision.ipynb)** · 01–04 aşamalarının kaynak kodları, görselleri ve testleri.
+**[CellVision.ipynb dosyasını aç](CellVision.ipynb)** · 01–04 aşamalarının kaynak kodları, görselleri ve deneyleri.
 
 Dijital Görüntü Çözümleme final projesi. Mikroskop görüntülerinde çekirdekleri ayırıp saymak için bağlı bileşen analizi ile Watershed yöntemini karşılaştırır.
 
@@ -8,7 +8,7 @@ Dijital Görüntü Çözümleme final projesi. Mikroskop görüntülerinde çeki
 
 ## Jupyter ile sunum
 
-Kodlar, deneyler, görseller ve 20 test tek Notebook içinde. GitHub'da kayıtlı
+Sunum 18 kod hücresinden oluşur. GitHub'da kayıtlı
 çıktıları inceleyebilir veya depoyu indirip klasörün içinde şu komutlarla çalıştırabilirsin.
 
 ```sh
@@ -24,18 +24,17 @@ Windows PowerShell'de ilk iki komut yerine `py -3.13 -m venv .venv` ve
 1. İlk çalıştırmada internet bağlantısı, yazılabilir bir klasör ve `curl` gerekir.
    [Veri arşivleri](data/README.md) yaklaşık 81 MB yer kaplar.
 2. Jupyter'de çekirdeği yeniden başlatıp tüm hücreleri sırayla çalıştır.
-   Son test çıktısında `Ran 20 tests` ve `OK` görünür.
+   15. hücre 50 test görüntüsünü işler. 16. hücre ortalamaları ve en büyük hatayı gösterir.
 3. Sunumda **Shift + Enter** ile adım adım ilerle. Arşivler
-   `data/raw/archives/` altında durduğu sürece tekrar indirilmez.
+   `data/raw/bbbc039/` altında durduğu sürece tekrar indirilmez.
 4. Canlı karşılaştırma için [04 bölümündeki](#canli-demo) örnek seçimini kullan.
 
 ## 01 · Veri ve ön işleme
 
-[BBBC039 v1](https://bbbc.broadinstitute.org/BBBC039) (CC0) üzerindeki parlak çekirdekler için
-`preprocess(image).mask` özgün boyutta bir uint8 dizi döndürür.
-Arka plan 0, ön plan 255'tir. TIFF dosyalarını `cv2.IMREAD_UNCHANGED` ile okuyun.
-Girdi 8 veya 16 bit gri, BGR ya da BGRA olabilir. Koyu çekirdekler otomatik ters çevrilmez.
-
+[BBBC039 v1](https://bbbc.broadinstitute.org/BBBC039) (CC0) görüntülerinde önce gri tonlara geçilir.
+Görüntü kenarlarındaki piksellerin ortanca değeri Otsu eşiğini aşıyorsa
+arka plan açık kabul edilir ve parlaklık ters çevrilir. Kenarları çekirdekler
+kapladığında veya aydınlatma düzensiz olduğunda bu tahmin yanılabilir.
 16 bit gri görüntüde %1 ve %99,8 yüzdelikleri 0–255 aralığına yayılır. Aralık
 çökerse minimum ve maksimum kullanılır. Gauss filtresi (5×5) gürültüyü azaltır,
 CLAHE (8×8 bölge, sınır 2) yerel kontrastı artırır. Otsu tek bir eşik seçer.
@@ -54,65 +53,44 @@ Kırpma yalnızca gösterim içindir.
 
 ## 02 · Segmentasyon ve sayım
 
-Her iki yöntem de 2 boyutlu uint8 (0/255) maske alır. `labels` aynı boyutta
-int32 dizidir. Arka plan 0, nesneler 1 ile `count` arasında numaralıdır.
-`areas[i - 1]`, i etiketli nesnenin piksel sayısıdır. Boş ön planda sayı 0,
-alan dizisi boştur. Küçük bölgeler ve kenara değen nesneler de sayılır.
+Her iki yöntem aynı ikili maskeyi kullanır. Arka plan 0, çekirdekler pozitif
+tam sayılarla etiketlenir. Küçük bölgeler ve kenara değen nesneler de sayılır.
 
-- **CC (8)** köşeden temas dahil her bağlı bölgeye bir etiket verir.
-- **Watershed** sıfır çerçeveli maskenin Öklid mesafe haritasını Gauss
-  filtresiyle yumuşatır (9×9, σ=2). Yerel tepeleri işaret olarak kullanır.
-  Varsayılan `peak_radius=10` pikseldir. Yarıçap büyüdükçe yakın tepeler
-  bastırılabilir, küçüldükçe tek çekirdekte birden çok tepe kalabilir.
-  Sıfır veya tek işaretli bileşenler korunur. Diğerlerinde negatif mesafe
-  yüzeyi öncelik kuyruğuyla doldurulur. Eşit seviyede kuyruk sırası belirleyicidir.
+- **Bağlı bileşenler (CC)** köşeden temas dahil her bağlantılı bölgeyi tek nesne sayar.
+- **Watershed** her bölgedeki en büyük iç mesafeyi yaklaşık yarıçap olarak alır.
+  3 pikselden küçük ölçümleri dışarıda bırakır. Kalanların ortancasının %70’ini
+  en yakın tam sayıya yuvarlar ve 2–40 piksel arasında tutar. Ölçüm yoksa 2 kullanır.
+  Bu değer görüntü genelinde yerel tepelerin aranacağı yarıçaptır.
+  Yumuşatılmış mesafe haritasındaki tepelerden başlayarak bölgeleri doldurur.
+  Yakın tepeler tek nesnede fazla bölünmeye, geniş arama alanı eksik sayıma yol açabilir.
 
-![Ayar grubunda gri görüntü, bağlı bileşenler, Watershed ve referans](results/segmentasyon.png)
+![Gri görüntü, bağlı bileşenler, Watershed ve referans](results/segmentasyon.png)
 
-Sayılar 520×696 görüntünün tamamına aittir. Panel merkezdeki 240×240 pikseli
-gösterir. Sarı çizgiler etiket sınırlarıdır. Referans yalnızca son sütunda kullanılır.
-
-| Ayar görüntüsü | CC (8) | Watershed |
-|---|---:|---:|
-| A02_s1 | 91 | 103 |
-| B04_s4 | 86 | 95 |
-| B12_s2 | 98 | 112 |
-
-A02_s1 merkezinin altındaki çift ve B12_s2 sağındaki bitişik çiftler ayrıldı.
-B04_s4 sol üstteki delikli çekirdek ise referansta tekken Watershed ile ikiye
-bölündü. Sayının artması tek başına doğruluk göstergesi değildir. Her iki
-yöntem de ön planı aynen koruduğundan ikili IoU ve Dice aynı olacaktır.
+Paneller merkezden 240×240 piksel, sayımlar görüntünün tamamını gösterir.
 
 ## 03 · Başarı ölçümü ve deneyler
 
-[50 görüntünün sonuçları](results/test.csv) · [Yöntem ortalamaları](results/ozet.csv)
+[50 görüntünün eski ve yeni sayımları](results/test.csv) · [Yeni ortalamalar](results/ozet.csv)
 
-| Yöntem | Referans | Tahmin | Mutlak hata (MAE) | IoU | Dice | ms/görüntü |
-|---|---:|---:|---:|---:|---:|---:|
-| CC (8) | 114,40 | 90,04 | 24,36 | 0,9261 | 0,9616 | 1,68 |
-| Watershed | 114,40 | 105,66 | 8,86 | 0,9261 | 0,9616 | 47,37 |
+| Yöntem | Ortalama sayım | Ortalama mutlak hata | IoU | Dice |
+|---|---:|---:|---:|---:|
+| Bağlı bileşenler | 90,04 | 24,36 | 0,9261 | 0,9616 |
+| Watershed, sabit 10 piksel | 105,66 | 8,86 | 0,9261 | 0,9616 |
+| Watershed, otomatik 6–9 piksel | 107,38 | 7,54 | 0,9261 | 0,9616 |
 
-**Watershed 50 görüntünün tamamında sayım hatasını azalttı.** Ortalama düşüş
-15,50 çekirdek (%63,6). Toplam 5.720 referansa karşı CC 4.502, Watershed
-5.283 nesne saydı. Her görüntü eşit ağırlıklı. MAE, görüntü başına
-|tahmin − referans| değerlerinin ortalamasıdır. Fazla ve eksik sayımlar
-aynı görüntüde birbirini dengeleyebilir. Test tüm görüntüyü kapsar,
-yalnız temas eden çiftlerin ayrılma oranını ölçmez.
+Referans ortalaması 114,40. Her görüntü için tahminle referans arasındaki
+mutlak fark alınır ve 50 farkın ortalaması hesaplanır. Otomatik yarıçapla
+Watershed hatası önceki sürüme göre %14,9 azaldı. 33 görüntüde hata azaldı,
+13’ünde değişmedi, 4’ünde arttı. Eski sayımlar 01b77a3 sürümünden alınmıştır.
+Yeni Watershed, 49 görüntüde bağlı bileşenlerden daha düşük hata verdi.
 
-Resmî test listesindeki tam kimlikler kullanılır (P07_s8 iki farklı dosyada geçer).
-01–02 ayarları sabittir, tepe yarıçapı 10 pikseldir. Her görüntü bir kez ön
-işlenir. Referans yalnız değerlendirmede kullanılır. Her farklı pozitif
-etiket bir nesnedir. İki yöntemin pozitif piksellerinin giriş maskesiyle
-eşleştiği her görüntüde denetlenir. Bu nedenle referansla kesişim ve birleşim
-aynıdır. IoU kesişim / birleşim, Dice ise 2 × kesişim / alanlar toplamıdır.
-İki ön plan da boşsa ikisi de 1 kabul edilir.
+IoU ve Dice ön planın referansla örtüşmesini ölçer. İki yöntem aynı pikselleri
+farklı nesnelere ayırdığı için bu değerler aynıdır. Referans yalnızca değerlendirmede
+kullanılır. Süreler tek çağrının milisaniye cinsinden ölçümüdür. Okuma, ortak
+ön işleme ve puanlama hariçtir. Önceki sürümün zamanlama yöntemi farklıdır.
 
-Süreler Python 3.13 ve OpenCV 4.12 ile kaydedilen yerel ölçümlerdir.
-Her maskede yöntem başına bir ısınma sonrası dört çağrının medyanı alınır,
-başlayan yöntem dönüşümlü değişir. Etiketleme, sayım ve alan hesabı dahildir.
-Okuma, ön işleme, değerlendirme ve grafik üretimi hariçtir. Notebook, sonuçları hücrelerde gösterir. CSV kaydetmek
-için `run_experiment()` çalıştıktan sonra yeni bir hücrede
-`save_csv(Path("deney.csv"), rows)` çağrısını kullanabilirsin. Süreler ortama ve yüke göre değişir.
+50 test görüntüsünün parlaklığı ters çevrildiğinde yeni sürüm aynı maskeleri
+ve sayımları verdi. Bu kontrol farklı hücre türlerine genelleme başarısını ölçmez.
 
 ![CC hatasına göre sıralanmış 50 görüntüde mavi CC ve turuncu Watershed mutlak hataları](results/hatalar.png)
 
@@ -131,18 +109,19 @@ küme iki yöntemde de birleşik kalmış. Bu inceleme birleşmeyi gösteriyor,
 
 ## 04 · Jupyter ile canlı demo
 
-Ana teslim [CellVision.ipynb](CellVision.ipynb). Tüm hücreleri bir kez çalıştırdıktan
-sonra 29. kod hücresinde `ornek` değerini 1, 2 veya 3 yaparak A02_s1, B04_s4 veya B12_s2
-görüntüsünü seç. Kendi görüntün için aynı hücrede `dosya = "hucre.tif"` gibi
-bir yol ver. 29–32. kod hücrelerini yeniden çalıştır. Örneklere dönmek için `dosya = ""`
-yaz.
+İlk çalıştırmadan sonra yalnızca son hücreyi düzenleyip Shift + Enter ile çalıştır.
 
-Tek kareli PNG, JPEG veya TIFF kullan (8 ya da 16 bit, en fazla 10 MB,
-4 milyon piksel ve kenar başına 8192 piksel). Çok sayfalı TIFF'ten önce
-inceleyeceğin kareyi ayrı kaydet. Sabit yoğunlukta iki yöntem de 0 döndürür.
+```python
+dosya = "hucre.tif"
+ornek = 1
+zemin = "otomatik"
+demo(dosya, ornek, zemin)
+```
 
-Sarı çizgiler nesne etiketlerinin sınırlarıdır. Ön işleme sırasını gri tonlardan
-son maskeye kadar izle. 16 bit gri önizlemede parlaklık aralığı ekrana uyarlanır.
-Referans yalnız örneklerin değerlendirmesinde kullanılır. Aynı TIFF'i yüklesen bile
-yalnız tahminleri görürsün. Örneğin B04_s4 için sayılar 86 ve 95'tir.
-OpenCV 5 bazı TIFF üstverileri için uyarı yazabilir.
+Dosyayı Notebook ile aynı klasöre koy veya tam yolunu ver. Zemin tahmini
+yanlışsa `"açık"` ya da `"koyu"` seç. `dosya = ""` ile örneklere dön.
+`ornek` için 1, 2, 3 değerleri sırasıyla A02_s1, B04_s4, B12_s2 görüntülerini seçer.
+Harici dosyada referans olmadığı için yalnızca tahminler gösterilir.
+
+Tek kareli PNG, JPEG veya TIFF kullan. Sınırlar 8 veya 16 bit, 10 MB,
+4 milyon piksel ve kenar başına 8192 pikseldir.
